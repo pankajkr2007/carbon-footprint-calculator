@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-mode="user">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EcoTrace v2 — Research-Grade Carbon Footprint Analyser</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+
+  <!-- ========== LOADING OVERLAY ========== -->
+  <div class="loading-overlay" id="loadingOverlay" aria-hidden="true">
+    <div class="loading-box">
+      <div class="loading-spinner"></div>
+      <p class="loading-text">Analysing emissions…</p>
+    </div>
+  </div>
+
+  <!-- ========== HEADER ========== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon">🌿</span>
+        <div>
+          <span class="brand-name">EcoTrace</span>
+          <span class="brand-tagline">Carbon Footprint Analyser v2</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="version-badge">Rural &amp; Semi-Urban</span>
+
+        <!-- Research / User mode pill toggle -->
+        <div class="mode-pill-toggle" id="modePillToggle" title="Switch User ↔ Research mode">
+          <button class="mode-pill-btn active" id="btnUserMode" data-mode="user">User</button>
+          <button class="mode-pill-btn"        id="btnResearchMode" data-mode="research">Research</button>
+        </div>
+
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
+          <span class="toggle-icon" id="toggleIcon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <!-- ========== HERO ========== -->
+    <section class="hero-section">
+      <div class="hero-text">
+        <h1>Measure Your <span class="highlight">Carbon Impact</span></h1>
+        <p>A research-grade environmental analysis tool for rural and semi-urban Indian households. Results update <strong>in real-time</strong> as you type.</p>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat-card">
+          <span class="stat-icon">🏠</span>
+          <div>
+            <span class="stat-label">Avg. Indian Household</span>
+            <span class="stat-value">~2,000 kg CO₂/yr</span>
+          </div>
+        </div>
+        <div class="hero-stat-card">
+          <span class="stat-icon">🌍</span>
+          <div>
+            <span class="stat-label">Global Average</span>
+            <span class="stat-value">~4,700 kg CO₂/yr</span>
+          </div>
+        </div>
+        <div class="hero-stat-card">
+          <span class="stat-icon">🎯</span>
+          <div>
+            <span class="stat-label">Sustainable Target</span>
+            <span class="stat-value">&lt;1,500 kg CO₂/yr</span>
+          </div>
+        </div>
+        <div class="hero-stat-card live-card" id="liveHeroCard" style="display:none;">
+          <span class="stat-icon pulse-dot">📡</span>
+          <div>
+            <span class="stat-label">Your Estimate (Live)</span>
+            <span class="stat-value" id="liveHeroVal">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== INPUT SECTION ========== -->
+    <section class="section-card input-section" id="inputSection">
+      <div class="section-header-row">
+        <div>
+          <h2>📋 Household Energy Profile</h2>
+          <p>Enter monthly usage — results update <strong>live as you type</strong></p>
+        </div>
+        <div class="realtime-badge" id="realtimeBadge" style="visibility:hidden;">
+          <span class="rt-dot"></span> Live
+        </div>
+      </div>
+
+      <form id="calcForm" novalidate autocomplete="off">
+        <div class="input-grid">
+
+          <!-- LPG -->
+          <div class="input-group" id="ig_lpg">
+            <div class="input-icon-wrap"><span>🔥</span></div>
+            <div class="input-details">
+              <label for="lpg">LPG Cylinders / Month</label>
+              <p class="input-hint">14.2 kg cylinder &nbsp;·&nbsp; EF = <strong>42.6</strong> kg CO₂/cylinder</p>
+              <div class="input-row">
+                <input type="number" id="lpg" name="lpg" min="0" max="20" step="0.1" placeholder="e.g. 1.5" />
+                <span class="input-unit">cylinders</span>
+              </div>
+              <span class="error-msg" id="lpgError"></span>
+              <span class="warn-msg"  id="lpgWarn"></span>
+              <div class="live-preview" id="lpgPreview"></div>
+            </div>
+          </div>
+
+          <!-- Electricity -->
+          <div class="input-group" id="ig_electricity">
+            <div class="input-icon-wrap"><span>⚡</span></div>
+            <div class="input-details">
+              <label for="electricity">Electricity / Month</label>
+              <p class="input-hint">From EB bill (kWh) &nbsp;·&nbsp; EF = <strong>0.82</strong> kg CO₂/unit</p>
+              <div class="input-row">
+                <input type="number" id="electricity" name="electricity" min="0" max="5000" step="1" placeholder="e.g. 120" />
+                <span class="input-unit">units (kWh)</span>
+              </div>
+              <span class="error-msg" id="electricityError"></span>
+              <span class="warn-msg"  id="electricityWarn"></span>
+              <div class="live-preview" id="electricityPreview"></div>
+            </div>
+          </div>
+
+          <!-- Petrol -->
+          <div class="input-group" id="ig_petrol">
+            <div class="input-icon-wrap"><span>⛽</span></div>
+            <div class="input-details">
+              <label for="petrol">Petrol Usage / Month</label>
+              <p class="input-hint">Two-wheeler / car &nbsp;·&nbsp; EF = <strong>2.3</strong> kg CO₂/litre</p>
+              <div class="input-row">
+                <input type="number" id="petrol" name="petrol" min="0" max="1000" step="0.5" placeholder="e.g. 20" />
+                <span class="input-unit">litres</span>
+              </div>
+              <span class="error-msg" id="petrolError"></span>
+              <span class="warn-msg"  id="petrolWarn"></span>
+              <div class="live-preview" id="petrolPreview"></div>
+            </div>
+          </div>
+
+          <!-- Firewood -->
+          <div class="input-group" id="ig_firewood">
+            <div class="input-icon-wrap"><span>🪵</span></div>
+            <div class="input-details">
+              <label for="firewood">Firewood / Month <span class="optional-tag">Optional</span></label>
+              <p class="input-hint">Biomass &nbsp;·&nbsp; EF = <strong>1.9</strong> kg CO₂/kg wood</p>
+              <div class="input-row">
+                <input type="number" id="firewood" name="firewood" min="0" max="2000" step="1" placeholder="e.g. 50" />
+                <span class="input-unit">kg</span>
+              </div>
+              <span class="error-msg" id="firewoodError"></span>
+              <span class="warn-msg"  id="firewoodWarn"></span>
+              <div class="live-preview" id="firewoodPreview"></div>
+            </div>
+          </div>
+
+          <!-- Members -->
+          <div class="input-group" id="ig_members">
+            <div class="input-icon-wrap"><span>👨‍👩‍👧‍👦</span></div>
+            <div class="input-details">
+              <label for="members">Household Members <span class="optional-tag">Optional</span></label>
+              <p class="input-hint">Used for per-capita emission calculation</p>
+              <div class="input-row">
+                <input type="number" id="members" name="members" min="1" max="20" step="1" placeholder="4" value="4" />
+                <span class="input-unit">people</span>
+              </div>
+              <span class="error-msg" id="membersError"></span>
+            </div>
+          </div>
+
+        </div><!-- /input-grid -->
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="calcBtn">🌿 Calculate &amp; Analyse</button>
+          <button type="button" class="btn btn-secondary" id="resetBtn">↺ Reset All</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ========== RESULTS ========== -->
+    <section class="results-wrapper" id="resultsWrapper" style="display:none;">
+
+      <!-- Emission Banner -->
+      <div class="emission-banner" id="emissionBanner">
+        <div class="banner-icon" id="bannerIcon">🌿</div>
+        <div class="banner-text">
+          <h3 id="bannerTitle">Your Emission Level</h3>
+          <p id="bannerDesc"></p>
+        </div>
+        <div class="banner-right">
+          <div class="banner-badge" id="bannerBadge">LOW</div>
+          <div class="avg-compare-badge" id="avgCompareBadge"></div>
+        </div>
+      </div>
+
+      <!-- KPI Cards (6 cards) -->
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="kpi-card">
+          <span class="kpi-icon">📅</span>
+          <div>
+            <span class="kpi-label">Annual Footprint</span>
+            <span class="kpi-value" id="annualVal">0</span>
+            <span class="kpi-unit">kg CO₂/year</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-icon">📆</span>
+          <div>
+            <span class="kpi-label">Monthly Footprint</span>
+            <span class="kpi-value" id="monthlyVal">0</span>
+            <span class="kpi-unit">kg CO₂/month</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-icon">👤</span>
+          <div>
+            <span class="kpi-label">Per Capita / Year</span>
+            <span class="kpi-value" id="perPersonVal">0</span>
+            <span class="kpi-unit">kg CO₂/person</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-icon">🌳</span>
+          <div>
+            <span class="kpi-label">Trees to Offset</span>
+            <span class="kpi-value" id="treesVal">0</span>
+            <span class="kpi-unit">trees / year</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-icon">🚗</span>
+          <div>
+            <span class="kpi-label">Eq. Car Distance</span>
+            <span class="kpi-value" id="carKmVal">0</span>
+            <span class="kpi-unit">km / year</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-icon">⚫</span>
+          <div>
+            <span class="kpi-label">Eq. Coal Burned</span>
+            <span class="kpi-value" id="coalVal">0</span>
+            <span class="kpi-unit">kg coal / year</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts row -->
+      <div class="charts-row" id="chartsRow">
+        <div class="section-card chart-card gauge-card">
+          <h3>🎯 Carbon Level Gauge</h3>
+          <div class="gauge-container">
+            <canvas id="gaugeChart"></canvas>
+            <div class="gauge-label-center">
+              <span id="gaugeValue">0</span>
+              <small>kg CO₂/yr</small>
+            </div>
+          </div>
+          <div class="gauge-legend">
+            <span>🟢 Low (&lt;1,500)</span>
+            <span>🟡 Medium (1,500–3,000)</span>
+            <span>🔴 High (&gt;3,000)</span>
+          </div>
+        </div>
+
+        <div class="section-card chart-card">
+          <h3>🥧 % Contribution by Source</h3>
+          <canvas id="pieChart"></canvas>
+          <div class="chart-legend" id="pieLegend"></div>
+        </div>
+
+        <div class="section-card chart-card">
+          <h3>📊 Monthly vs Annual by Category</h3>
+          <canvas id="barChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Benchmark Comparison -->
+      <div class="section-card compare-card">
+        <div class="compare-header">
+          <div>
+            <h3>🔄 Benchmark Comparison</h3>
+            <p class="compare-desc">Your footprint vs. national and global reference points</p>
+          </div>
+          <div class="avg-verdict" id="avgVerdict"></div>
+        </div>
+        <div class="compare-bars" id="compareBars"></div>
+      </div>
+
+      <!-- Impact Equivalents -->
+      <div class="section-card impact-card">
+        <h3>🌐 Real-World Impact Equivalents</h3>
+        <p class="compare-desc">Your annual CO₂ translated into tangible real-world quantities</p>
+        <div class="impact-grid" id="impactGrid"></div>
+      </div>
+
+      <!-- Smart Recommendations -->
+      <div class="section-card insights-card">
+        <div class="insights-header">
+          <div>
+            <h3>💡 Smart Recommendation Engine</h3>
+            <p class="insights-subtitle">Priority-sorted by your highest emission source</p>
+          </div>
+          <div class="top-source-badge" id="topSourceBadge"></div>
+        </div>
+        <div class="insights-grid" id="insightsGrid"></div>
+      </div>
+
+      <!-- ===== RESEARCH MODE PANEL ===== -->
+      <div class="research-panel section-card" id="researchPanel" style="display:none;">
+        <div class="research-header">
+          <div>
+            <h3>🔬 Scientific Analysis Panel</h3>
+            <p>Raw calculations, formulas, emission factors, and detailed data tables</p>
+          </div>
+          <span class="research-badge">Research Mode</span>
+        </div>
+
+        <!-- Methodology & Formulas -->
+        <div class="methodology-block">
+          <h4>📐 Calculation Methodology</h4>
+          <div class="formula-grid" id="formulaGrid"></div>
+          <div class="ef-table-wrap">
+            <h5>Emission Factors Reference Table</h5>
+            <table class="ef-table">
+              <thead>
+                <tr><th>Source</th><th>Unit</th><th>EF (kg CO₂/unit)</th><th>Reference</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>LPG (14.2 kg cylinder)</td><td>Cylinder</td><td class="ef-val">42.6</td><td>MoPNG India 2023</td></tr>
+                <tr><td>Grid Electricity (Indian avg.)</td><td>kWh</td><td class="ef-val">0.82</td><td>CEA Grid EF 2023</td></tr>
+                <tr><td>Petrol / Gasoline</td><td>Litre</td><td class="ef-val">2.3</td><td>IPCC AR6 WG3 Table A.III.2</td></tr>
+                <tr><td>Firewood (dry biomass)</td><td>kg</td><td class="ef-val">1.9</td><td>MoEFCC India NATCOM</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Raw Calculation Table -->
+        <div class="raw-table-block">
+          <h4>🗃️ Detailed Emission Calculation Table</h4>
+          <div class="table-scroll">
+            <table class="raw-table" id="rawTable">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Monthly Input</th>
+                  <th>Unit</th>
+                  <th>EF (kg CO₂)</th>
+                  <th>Monthly Emission (kg)</th>
+                  <th>Annual Emission (kg)</th>
+                  <th>% of Total</th>
+                  <th>Intensity</th>
+                </tr>
+              </thead>
+              <tbody id="rawTableBody"></tbody>
+              <tfoot id="rawTableFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Assumptions -->
+        <div class="assumptions-block">
+          <h4>⚠️ Assumptions &amp; Scope Limitations</h4>
+          <ul class="assumptions-list">
+            <li><strong>Scope covered:</strong> Scope 1 (direct combustion) and Scope 2 (electricity grid) only.</li>
+            <li><strong>Scope 3 excluded:</strong> Food, embedded product, transport freight, and waste emissions not covered.</li>
+            <li>Emission factors are national averages; regional grid mix may vary ±15%.</li>
+            <li>LPG EF assumes complete combustion with no fugitive leakage.</li>
+            <li>Firewood EF is for oven-dry biomass at 15% moisture content.</li>
+            <li>Per-capita calculation assumes equal consumption per household member.</li>
+            <li>Tree offset assumes a mature <em>Tectona grandis</em> absorbing ~21 kg CO₂/yr.</li>
+          </ul>
+        </div>
+      </div><!-- /research-panel -->
+
+      <!-- Export + Save -->
+      <div class="export-row">
+        <button class="btn btn-success" id="saveBtn">💾 Save Report</button>
+        <button class="btn btn-primary" id="exportBtn">📄 Export PDF Report</button>
+      </div>
+
+      <!-- Saved Reports -->
+      <div class="section-card saved-card" id="savedCard" style="display:none;">
+        <h3>📁 Saved Reports</h3>
+        <div id="savedList"></div>
+        <button class="btn btn-outline-danger btn-sm" id="clearSavedBtn" style="margin-top:1rem;">🗑️ Clear All Saved Data</button>
+      </div>
+
+    </section><!-- /results-wrapper -->
+  </main>
+
+  <footer class="site-footer">
+    <p>🌱 EcoTrace v2 &nbsp;|&nbsp; Emission factors: MoEFCC India / CEA 2023 / IPCC AR6 &nbsp;|&nbsp; <em>Academic Research Prototype — Not for commercial use</em></p>
+    <p>~Made by Pankaj Kumar &nbsp;|&nbsp; Get in Touch: kr2007pankaj@gmail.com</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
